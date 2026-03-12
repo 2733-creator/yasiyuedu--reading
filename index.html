@@ -2,147 +2,118 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>雅思阅读提效系统 V2.0</title>
+    <title>雅思阅读提效系统 - 电脑版</title>
     <style>
-        :root { --primary: #3498db; --bg: #f4f7f6; --text: #333; }
-        body { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        :root { --primary: #3498db; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', system-ui; margin: 0; background: var(--bg); display: flex; height: 100vh; }
         
-        /* 顶部导航 */
-        header { background: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        /* 左侧输入区 */
+        .input-panel { width: 400px; background: #fff; padding: 20px; border-right: 2px solid #ddd; display: flex; flex-direction: column; }
+        textarea { flex: 1; margin-bottom: 10px; padding: 10px; border: 1px solid #ccc; border-radius: 5px; resize: none; }
         
-        /* 主布局：左侧阅读/输入，右侧生词本 */
-        .main-layout { display: flex; flex: 1; overflow: hidden; padding: 20px; gap: 20px; }
-        .content-area { flex: 3; overflow-y: auto; background: white; padding: 25px; border-radius: 12px; shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        .sidebar { flex: 1; background: #fff; border-radius: 12px; display: flex; flex-direction: column; border-left: 4px solid #3498db; }
+        /* 右侧展示区 */
+        .display-panel { flex: 1; padding: 30px; overflow-y: auto; }
+        .controls { margin-bottom: 20px; background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         
-        /* 查词浮窗样式 */
-        #word-popover { position: absolute; display: none; background: #2c3e50; color: white; padding: 10px; border-radius: 8px; z-index: 100; box-shadow: 0 5px 15px rgba(0,0,0,0.2); min-width: 150px; }
-        #word-popover button { background: #e74c3c; border: none; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; margin-top: 8px; width: 100%; }
-
-        /* 生词本列表 */
-        .vocab-list { flex: 1; overflow-y: auto; padding: 15px; }
-        .vocab-item { border-bottom: 1px solid #eee; padding: 10px 0; animation: fadeIn 0.3s; }
-        .vocab-item b { color: #e67e22; font-size: 1.1em; }
+        /* 练习模式核心样式 */
+        .blur { filter: blur(6px); background: #eee; color: transparent; cursor: pointer; transition: 0.3s; user-select: none; }
+        .blur:hover { filter: blur(3px); }
+        .revealed { filter: none !important; background: transparent !important; color: inherit !important; }
         
-        textarea { width: 100%; height: 150px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px; padding: 10px; }
-        .article-display { white-space: pre-wrap; line-height: 1.8; font-size: 18px; cursor: pointer; }
-        .highlight { background: #fff3cd; padding: 2px; }
-
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .clue-tag { color: #e74c3c; font-weight: bold; background: #ffdada; padding: 2px 5px; border-radius: 4px; }
+        .vocab-box { border-left: 4px solid orange; padding-left: 10px; background: #fff5e6; margin: 10px 0; }
     </style>
 </head>
 <body>
 
-<header>
-    <div style="font-size: 24px; font-weight: bold;">雅思阅读导师 V2.0</div>
-    <div>
-        模式：
-        <select id="mode">
-            <option value="practice">练习模式</option>
-            <option value="direct">解析模式</option>
-        </select>
-    </div>
-</header>
-
-<div class="main-layout">
-    <div class="content-area">
-        <div id="input-section">
-            <textarea id="articleInput" placeholder="在此粘贴雅思阅读文章..."></textarea>
-            <textarea id="questionInput" placeholder="在此粘贴题目..."></textarea>
-            <button onclick="renderArticle()" style="width:100%; padding:15px; background:var(--primary); color:white; border:none; border-radius:8px; cursor:pointer; font-size:16px;">生成阅读练习</button>
-        </div>
-
-        <div id="display-section" style="display:none;">
-            <button onclick="backToInput()" style="margin-bottom:10px;">← 返回修改原文</button>
-            <div id="articleBody" class="article-display" ondblclick="handleWordClick(event)">
-                </div>
-        </div>
-    </div>
-
-    <div class="sidebar">
-        <div style="padding:15px; background:#f8f9fa; border-bottom:1px solid #eee; font-weight:bold;">📖 我的生词/错题本</div>
-        <div class="vocab-list" id="vocabList">
-            <p style="color: #999; text-align: center;">双击文章中的单词查词并收藏</p>
-        </div>
-    </div>
+<div class="input-panel">
+    <h3>第1步：粘贴原文</h3>
+    <textarea id="artInput" placeholder="在此粘贴文章内容..."></textarea>
+    <h3>第2步：粘贴题目</h3>
+    <textarea id="queInput" placeholder="在此粘贴题目内容..."></textarea>
+    <button onclick="prepareAIQuery()" style="padding:15px; background:#2ecc71; color:white; border:none; border-radius:5px; cursor:pointer;">生成 AI 提问指令</button>
 </div>
 
-<div id="word-popover">
-    <div id="word-text" style="font-weight:bold; font-size:1.2em;"></div>
-    <div id="word-trans" style="margin-top:5px; color:#ecf0f1; font-size:0.9em;">正在翻译...</div>
-    <button onclick="addToVocab()">⭐ 加入生词本</button>
+<div class="display-panel">
+    <div class="controls">
+        <strong>当前模式：</strong>
+        <select id="modeSelect" onchange="applyMode()">
+            <option value="practice">📖 练习模式 (答案/翻译被隐藏)</option>
+            <option value="direct">🎯 解析模式 (直接显示全部)</option>
+        </select>
+        <span id="status" style="margin-left:20px; color: #666;">等待输入...</span>
+    </div>
+
+    <div id="contentView">
+        <h2 id="artTitle">请先在左侧输入并让 AI 生成解析</h2>
+        <div id="fullTrans" class="blur">这里将显示全文翻译...</div>
+        <hr>
+        <div id="qaArea"></div>
+    </div>
 </div>
 
 <script>
-    let currentWord = "";
-    let currentTrans = "";
-
-    // 1. 渲染文章：将文字放入展示区
-    function renderArticle() {
-        const text = document.getElementById('articleInput').value;
-        if(!text) return alert("请先输入内容");
+    // 模拟数据填充，实际你可以把 AI 返回的 JSON 粘贴到这里
+    function renderResult(data) {
+        document.getElementById('status').innerText = "解析已加载！";
+        document.getElementById('fullTrans').innerText = data.translation;
         
-        document.getElementById('articleBody').innerText = text;
-        document.getElementById('input-section').style.display = 'none';
-        document.getElementById('display-section').style.display = 'block';
+        const qaArea = document.getElementById('qaArea');
+        qaArea.innerHTML = '';
+        
+        data.analysis.forEach((item, i) => {
+            const div = document.createElement('div');
+            div.style.marginBottom = "20px";
+            div.innerHTML = `
+                <p><strong>Q${i+1}:</strong> ${item.question}</p>
+                <div class="blur answer-content">
+                    <p>✅ <b>正确答案:</b> ${item.answer}</p>
+                    <p>🔍 <span class="clue-tag">线索定位:</span> ${item.clue}</p>
+                    <p>💡 <b>解析:</b> ${item.detail}</p>
+                </div>
+            `;
+            qaArea.appendChild(div);
+        });
+        applyMode();
     }
 
-    function backToInput() {
-        document.getElementById('input-section').style.display = 'block';
-        document.getElementById('display-section').style.display = 'none';
+    function applyMode() {
+        const mode = document.getElementById('modeSelect').value;
+        const targets = document.querySelectorAll('.blur');
+        targets.forEach(el => {
+            if(mode === 'direct') el.classList.add('revealed');
+            else el.classList.remove('revealed');
+        });
     }
 
-    // 2. 处理双击查词
-    function handleWordClick(e) {
-        const selection = window.getSelection();
-        const word = selection.toString().trim().replace(/[^a-zA-Z]/g, "");
+    // 给用户一个指令，去问 AI
+    function prepareAIQuery() {
+        const art = document.getElementById('artInput').value;
+        const que = document.getElementById('queInput').value;
+        if(!art) return alert("请先输入原文");
         
-        if (word.length > 1) {
-            currentWord = word;
-            const popover = document.getElementById('word-popover');
-            
-            // 设置弹窗位置
-            popover.style.display = 'block';
-            popover.style.left = e.pageX + 'px';
-            popover.style.top = (e.pageY + 10) + 'px';
-            
-            document.getElementById('word-text').innerText = word;
-            
-            // 模拟翻译过程（实际应调用词典API）
-            // 这里演示简单的模拟
-            const mockDict = {
-                "efficiency": "n. 效率；效能",
-                "vocabulary": "n. 词汇；词汇量",
-                "resident": "n. 居民 adj. 定居的",
-                "demonstrate": "v. 证明；论证；展示"
-            };
-            currentTrans = mockDict[word.toLowerCase()] || "点击解析查看详细翻译";
-            document.getElementById('word-trans').innerText = currentTrans;
-        }
+        const prompt = `请帮我分析这篇雅思阅读。
+文章：${art}
+题目：${que}
+请严格按照以下格式返回结果（不要多余废话）：
+{
+  "translation": "整篇文章的翻译...",
+  "analysis": [
+    {"question": "题目1内容", "answer": "正确选项", "clue": "第几段第几句", "detail": "为什么选这个"}
+  ]
+}`;
+        
+        // 自动复制到剪贴板
+        navigator.clipboard.writeText(prompt);
+        alert("已自动生成 AI 指令并复制！请直接发送给 Gemini 或 ChatGPT，然后将它返回的 JSON 代码发回给我。");
     }
 
-    // 3. 加入生词本
-    function addToVocab() {
-        const list = document.getElementById('vocabList');
-        const newItem = document.createElement('div');
-        newItem.className = 'vocab-item';
-        newItem.innerHTML = `<b>${currentWord}</b> <br> <small>${currentTrans}</small>`;
-        
-        // 插入到最前面
-        list.insertBefore(newItem, list.firstChild);
-        
-        // 关闭弹窗
-        document.getElementById('word-popover').style.display = 'none';
-    }
-
-    // 点击页面其他地方关闭弹窗
+    // 点击单个隐藏块可以手动显示
     document.addEventListener('click', function(e) {
-        if(!document.getElementById('word-popover').contains(e.target)) {
-            document.getElementById('word-popover').style.display = 'none';
+        if(e.target.classList.contains('blur')) {
+            e.target.classList.toggle('revealed');
         }
     });
 </script>
-
 </body>
 </html>
