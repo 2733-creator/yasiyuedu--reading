@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雅思阅读提效系统 V2.0</title>
+    <style>
+        :root { --primary: #3498db; --bg: #f4f7f6; --text: #333; }
+        body { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        
+        /* 顶部导航 */
+        header { background: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* 主布局：左侧阅读/输入，右侧生词本 */
+        .main-layout { display: flex; flex: 1; overflow: hidden; padding: 20px; gap: 20px; }
+        .content-area { flex: 3; overflow-y: auto; background: white; padding: 25px; border-radius: 12px; shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .sidebar { flex: 1; background: #fff; border-radius: 12px; display: flex; flex-direction: column; border-left: 4px solid #3498db; }
+        
+        /* 查词浮窗样式 */
+        #word-popover { position: absolute; display: none; background: #2c3e50; color: white; padding: 10px; border-radius: 8px; z-index: 100; box-shadow: 0 5px 15px rgba(0,0,0,0.2); min-width: 150px; }
+        #word-popover button { background: #e74c3c; border: none; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; margin-top: 8px; width: 100%; }
+
+        /* 生词本列表 */
+        .vocab-list { flex: 1; overflow-y: auto; padding: 15px; }
+        .vocab-item { border-bottom: 1px solid #eee; padding: 10px 0; animation: fadeIn 0.3s; }
+        .vocab-item b { color: #e67e22; font-size: 1.1em; }
+        
+        textarea { width: 100%; height: 150px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px; padding: 10px; }
+        .article-display { white-space: pre-wrap; line-height: 1.8; font-size: 18px; cursor: pointer; }
+        .highlight { background: #fff3cd; padding: 2px; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="font-size: 24px; font-weight: bold;">雅思阅读导师 V2.0</div>
+    <div>
+        模式：
+        <select id="mode">
+            <option value="practice">练习模式</option>
+            <option value="direct">解析模式</option>
+        </select>
+    </div>
+</header>
+
+<div class="main-layout">
+    <div class="content-area">
+        <div id="input-section">
+            <textarea id="articleInput" placeholder="在此粘贴雅思阅读文章..."></textarea>
+            <textarea id="questionInput" placeholder="在此粘贴题目..."></textarea>
+            <button onclick="renderArticle()" style="width:100%; padding:15px; background:var(--primary); color:white; border:none; border-radius:8px; cursor:pointer; font-size:16px;">生成阅读练习</button>
+        </div>
+
+        <div id="display-section" style="display:none;">
+            <button onclick="backToInput()" style="margin-bottom:10px;">← 返回修改原文</button>
+            <div id="articleBody" class="article-display" ondblclick="handleWordClick(event)">
+                </div>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div style="padding:15px; background:#f8f9fa; border-bottom:1px solid #eee; font-weight:bold;">📖 我的生词/错题本</div>
+        <div class="vocab-list" id="vocabList">
+            <p style="color: #999; text-align: center;">双击文章中的单词查词并收藏</p>
+        </div>
+    </div>
+</div>
+
+<div id="word-popover">
+    <div id="word-text" style="font-weight:bold; font-size:1.2em;"></div>
+    <div id="word-trans" style="margin-top:5px; color:#ecf0f1; font-size:0.9em;">正在翻译...</div>
+    <button onclick="addToVocab()">⭐ 加入生词本</button>
+</div>
+
+<script>
+    let currentWord = "";
+    let currentTrans = "";
+
+    // 1. 渲染文章：将文字放入展示区
+    function renderArticle() {
+        const text = document.getElementById('articleInput').value;
+        if(!text) return alert("请先输入内容");
+        
+        document.getElementById('articleBody').innerText = text;
+        document.getElementById('input-section').style.display = 'none';
+        document.getElementById('display-section').style.display = 'block';
+    }
+
+    function backToInput() {
+        document.getElementById('input-section').style.display = 'block';
+        document.getElementById('display-section').style.display = 'none';
+    }
+
+    // 2. 处理双击查词
+    function handleWordClick(e) {
+        const selection = window.getSelection();
+        const word = selection.toString().trim().replace(/[^a-zA-Z]/g, "");
+        
+        if (word.length > 1) {
+            currentWord = word;
+            const popover = document.getElementById('word-popover');
+            
+            // 设置弹窗位置
+            popover.style.display = 'block';
+            popover.style.left = e.pageX + 'px';
+            popover.style.top = (e.pageY + 10) + 'px';
+            
+            document.getElementById('word-text').innerText = word;
+            
+            // 模拟翻译过程（实际应调用词典API）
+            // 这里演示简单的模拟
+            const mockDict = {
+                "efficiency": "n. 效率；效能",
+                "vocabulary": "n. 词汇；词汇量",
+                "resident": "n. 居民 adj. 定居的",
+                "demonstrate": "v. 证明；论证；展示"
+            };
+            currentTrans = mockDict[word.toLowerCase()] || "点击解析查看详细翻译";
+            document.getElementById('word-trans').innerText = currentTrans;
+        }
+    }
+
+    // 3. 加入生词本
+    function addToVocab() {
+        const list = document.getElementById('vocabList');
+        const newItem = document.createElement('div');
+        newItem.className = 'vocab-item';
+        newItem.innerHTML = `<b>${currentWord}</b> <br> <small>${currentTrans}</small>`;
+        
+        // 插入到最前面
+        list.insertBefore(newItem, list.firstChild);
+        
+        // 关闭弹窗
+        document.getElementById('word-popover').style.display = 'none';
+    }
+
+    // 点击页面其他地方关闭弹窗
+    document.addEventListener('click', function(e) {
+        if(!document.getElementById('word-popover').contains(e.target)) {
+            document.getElementById('word-popover').style.display = 'none';
+        }
+    });
+</script>
+
+</body>
+</html>
